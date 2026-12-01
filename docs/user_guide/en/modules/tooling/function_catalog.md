@@ -104,6 +104,29 @@ Web search and webpage content retrieval.
 
 ---
 
+## AI/ML API Web Tools (aimlapi.py)
+
+Web search, webpage reading and screenshots through the [AI/ML API Toolbox](https://docs.aimlapi.com), with one API key. An alternative to the Serper/Jina tools above; nothing is enabled unless a workflow lists these functions.
+
+| Function | Description |
+|----------|-------------|
+| `aimlapi_web_search` | Web search (Tavily via AI/ML API), returns ranked results with snippets |
+| `aimlapi_read_webpage` | Read a webpage as clean Markdown |
+| `aimlapi_screenshot` | Screenshot of a webpage, returns a temporary PNG download link |
+
+**Environment Variables**:
+- `AIMLAPI_API_KEY`: AI/ML API key (get one at https://aimlapi.com/app/keys). Usage is billed per call to the AI/ML API account.
+
+```yaml
+tooling:
+  - type: function
+    config:
+      tools:
+        - name: aimlapi:All
+```
+
+---
+
 ## Video Tools (video.py)
 
 Manim animation rendering and video processing.

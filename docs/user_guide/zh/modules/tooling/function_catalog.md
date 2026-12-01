@@ -104,6 +104,29 @@ tooling:
 
 ---
 
+## AI/ML API 网络工具 (aimlapi.py)
+
+通过 [AI/ML API Toolbox](https://docs.aimlapi.com) 进行网络搜索、网页读取和网页截图，只需一个 API 密钥。可作为上面 Serper/Jina 工具的替代；只有在工作流中显式引用这些函数时才会启用。
+
+| 函数 | 说明 |
+|------|------|
+| `aimlapi_web_search` | 网络搜索（通过 AI/ML API 调用 Tavily），返回带摘要的排序结果 |
+| `aimlapi_read_webpage` | 以 Markdown 形式读取网页内容 |
+| `aimlapi_screenshot` | 网页截图，返回临时 PNG 下载链接 |
+
+**环境变量**：
+- `AIMLAPI_API_KEY`：AI/ML API 密钥（获取地址：https://aimlapi.com/app/keys），按调用次数计费。
+
+```yaml
+tooling:
+  - type: function
+    config:
+      tools:
+        - name: aimlapi:All
+```
+
+---
+
 ## 视频工具 (video.py)
 
 Manim 动画渲染与视频处理。
