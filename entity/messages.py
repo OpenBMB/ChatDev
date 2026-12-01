@@ -145,7 +145,7 @@ class MessageBlock:
 
     def describe(self) -> str:
         """Human-friendly summary for logging."""
-        if self.type is MessageBlockType.TEXT and self.text:
+        if self.type is MessageBlockType.TEXT and self.text is not None:
             return self.text
         if self.attachment:
             name = self.attachment.name or self.attachment.attachment_id
