@@ -11,8 +11,9 @@ from entity.graph_config import GraphConfig
 from entity.messages import Message
 from runtime.bootstrap.schema import ensure_schema_registry_populated
 from utils.attachments import AttachmentStore
-from utils.exceptions import ValidationError
+from utils.exceptions import SecurityError, ValidationError
 from server.settings import YAML_DIR
+from server.services.workflow_storage import validate_workflow_filename
 from utils.task_input import TaskInputBuilder
 from utils.workspace_paths import resolve_workspace_path, validate_path_component
 from workflow.graph import GraphExecutor
@@ -63,13 +64,19 @@ def _build_task_input(
 
 def _resolve_yaml_path(yaml_file: Union[str, Path]) -> Path:
     candidate = Path(yaml_file).expanduser()
-    if candidate.is_absolute():
-        return candidate
-    if candidate.exists():
-        return candidate
     repo_root = Path(__file__).resolve().parents[1]
-    yaml_root = YAML_DIR if YAML_DIR.is_absolute() else (repo_root / YAML_DIR)
-    return (yaml_root / candidate).expanduser()
+    yaml_root = (YAML_DIR if YAML_DIR.is_absolute() else repo_root / YAML_DIR).resolve()
+    if candidate.is_absolute():
+        candidate = candidate.resolve()
+        if not candidate.is_relative_to(yaml_root):
+            raise SecurityError("Workflow YAML path escapes YAML_DIR")
+        safe_name = validate_workflow_filename(candidate.name)
+    else:
+        safe_name = validate_workflow_filename(str(yaml_file))
+    candidate = (candidate if candidate.is_absolute() else yaml_root / safe_name).resolve()
+    if not candidate.is_relative_to(yaml_root):
+        raise SecurityError("Workflow YAML path escapes YAML_DIR")
+    return candidate
 
 
 def run_workflow(

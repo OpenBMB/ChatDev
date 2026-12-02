@@ -2,45 +2,29 @@
 
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Tuple
 
 from entity.configs import ConfigError
+from server.settings import YAML_DIR
+from utils.exceptions import ValidationError
 from utils.io_utils import read_yaml
+from utils.workspace_paths import resolve_workspace_config_path
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
-_DEFAULT_SUBGRAPH_ROOT = (_REPO_ROOT / "yaml_instance").resolve()
 _SUBGRAPH_CACHE: Dict[Path, Dict[str, Any]] = {}
 
 
-def _resolve_candidate_paths(file_path: str, parent_source: str | None) -> List[Path]:
-    path = Path(file_path)
-    if path.is_absolute():
-        return [path]
-
-    candidates: List[Path] = []
-    default_candidate = (_DEFAULT_SUBGRAPH_ROOT / path).resolve()
-    candidates.append(default_candidate)
-
-    if parent_source:
-        parent = Path(parent_source)
-        parent_dir = parent.parent if parent.is_file() else parent
-        candidates.append((parent_dir / path).resolve())
-
-    # As a last resort, allow relative to repo root / current working dir
-    candidates.append((_REPO_ROOT / path).resolve())
-    return candidates
-
-
-def _resolve_existing_path(candidates: List[Path]) -> Path:
-    checked: List[str] = []
-    for candidate in candidates:
-        checked.append(str(candidate))
-        if candidate.exists():
-            return candidate
-    raise ConfigError(
-        f"subgraph YAML not found; tried: {', '.join(checked)}",
-        path=checked[-1] if checked else None,
-    )
+def _resolve_subgraph_path(file_path: str) -> Path:
+    yaml_root = (YAML_DIR if YAML_DIR.is_absolute() else _REPO_ROOT / YAML_DIR).resolve()
+    try:
+        candidate = resolve_workspace_config_path(yaml_root, file_path)
+    except ValidationError as exc:
+        raise ConfigError(str(exc), path=file_path) from exc
+    if candidate.suffix.lower() not in {".yaml", ".yml"}:
+        raise ConfigError("subgraph file must be YAML", path=file_path)
+    if not candidate.is_file():
+        raise ConfigError("subgraph YAML not found", path=str(candidate))
+    return candidate
 
 
 def _load_graph_dict(path: Path) -> Dict[str, Any]:
@@ -66,8 +50,7 @@ def load_subgraph_config(file_path: str, *, parent_source: str | None = None) ->
     Returns a tuple of (graph_dict, resolved_path).
     """
 
-    candidates = _resolve_candidate_paths(file_path, parent_source)
-    resolved_path = _resolve_existing_path(candidates).resolve()
+    resolved_path = _resolve_subgraph_path(file_path)
 
     if resolved_path not in _SUBGRAPH_CACHE:
         _SUBGRAPH_CACHE[resolved_path] = _load_graph_dict(resolved_path)

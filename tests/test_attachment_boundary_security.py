@@ -38,6 +38,7 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setattr(sessions, "WARE_HOUSE_DIR", tmp_path / "WareHouse")
     yaml_dir = tmp_path / "yaml_instance"
     yaml_dir.mkdir()
+    (yaml_dir / DEMO.name).write_bytes(DEMO.read_bytes())
     for module in (sdk, execute_sync, workflows):
         monkeypatch.setattr(module, "YAML_DIR", yaml_dir)
     app = FastAPI()
@@ -59,7 +60,7 @@ def upload(client, sid, data=b"uploaded input"):
 
 
 def request_run(client, accept, **overrides):
-    payload = {"yaml_file": str(DEMO), "task_prompt": "test", "session_name": "session_result"}
+    payload = {"yaml_file": DEMO.name, "task_prompt": "test", "session_name": "session_result"}
     payload.update(overrides)
     return client.post("/api/workflow/run", headers={"Accept": accept}, json=payload)
 
@@ -121,7 +122,7 @@ def test_uploaded_attachment_runs_and_downloads(api, accept, use_id):
 def test_local_sdk_still_accepts_explicit_file_paths(api, tmp_path):
     local = tmp_path / "local.txt"
     local.write_bytes(b"local CLI input")
-    result = sdk.run_workflow(DEMO, task_prompt="test", attachments=[local], session_name="session_sdk")
+    result = sdk.run_workflow(DEMO.name, task_prompt="test", attachments=[local], session_name="session_sdk")
     assert result.final_message.text_content() == "Final summary released"
     assert next(result.meta_info.output_dir.rglob("local.txt")).read_bytes() == b"local CLI input"
 

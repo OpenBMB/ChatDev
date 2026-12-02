@@ -20,6 +20,7 @@ from runtime.node.agent.memory.memory_base import (
 )
 from entity.configs import MemoryStoreConfig, FileSourceConfig
 from entity.configs.node.memory import FileMemoryConfig
+from utils.workspace_paths import resolve_workspace_config_path
 
 logger = logging.getLogger(__name__)
 
@@ -50,11 +51,17 @@ class FileMemory(MemoryBase):
         # File metadata cache {file_path: {hash, chunks_count, ...}}
         self.file_metadata: Dict[str, Dict[str, Any]] = {}
 
+    def _workspace_path(self, path: str | Path) -> Path:
+        root = getattr(self, "workspace_root", None)
+        return resolve_workspace_config_path(root, path) if root else Path(path).expanduser().resolve()
+
     def load(self) -> None:
         """
         Load existing index or build new one from file sources.
         Validates index integrity and performs incremental updates if needed.
         """
+        if self.index_path:
+            self.index_path = str(self._workspace_path(self.index_path))
         if self.index_path and os.path.exists(self.index_path):
             logger.info(f"Loading existing index from {self.index_path}")
             self._load_from_file()
@@ -74,6 +81,8 @@ class FileMemory(MemoryBase):
         if not self.index_path:
             logger.warning("No index_path specified, skipping save")
             return
+
+        self.index_path = str(self._workspace_path(self.index_path))
 
         # Ensure directory exists
         os.makedirs(os.path.dirname(self.index_path), exist_ok=True)
@@ -173,6 +182,7 @@ class FileMemory(MemoryBase):
 
     def _load_from_file(self) -> None:
         """Load index from JSON file"""
+        self.index_path = str(self._workspace_path(self.index_path))
         try:
             with open(self.index_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
@@ -274,7 +284,7 @@ class FileMemory(MemoryBase):
         Returns:
             List of absolute file paths
         """
-        path = Path(source.source_path).expanduser().resolve()
+        path = self._workspace_path(source.source_path)
 
         # Single file
         if path.is_file():
@@ -293,12 +303,12 @@ class FileMemory(MemoryBase):
             # Recursive scan
             for file_path in path.rglob("*"):
                 if file_path.is_file() and self._matches_file_types(file_path, source.file_types):
-                    files.append(str(file_path))
+                    files.append(str(self._workspace_path(file_path)))
         else:
             # Non-recursive scan
             for file_path in path.glob("*"):
                 if file_path.is_file() and self._matches_file_types(file_path, source.file_types):
-                    files.append(str(file_path))
+                    files.append(str(self._workspace_path(file_path)))
 
         return files
 
@@ -319,6 +329,7 @@ class FileMemory(MemoryBase):
         Returns:
             List of chunk dictionaries with content and metadata
         """
+        file_path = str(self._workspace_path(file_path))
         try:
             with open(file_path, 'r', encoding=encoding, errors='ignore') as f:
                 content = f.read()
@@ -453,6 +464,7 @@ class FileMemory(MemoryBase):
 
     def _compute_file_hash(self, file_path: str) -> str:
         """Compute MD5 hash of file"""
+        file_path = str(self._workspace_path(file_path))
         hash_md5 = hashlib.md5()
         try:
             with open(file_path, "rb") as f:

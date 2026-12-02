@@ -7,11 +7,12 @@ from runtime.node.agent.memory import MemoryBase, MemoryFactory, MemoryManager
 from runtime.node.agent.thinking import ThinkingManagerBase, ThinkingManagerFactory
 from entity.configs import Node, EdgeLink, AgentConfig, ConfigError
 from entity.configs.edge import EdgeConditionConfig
-from entity.configs.node.memory import SimpleMemoryConfig
+from entity.configs.node.memory import BlackboardMemoryConfig, FileMemoryConfig, SimpleMemoryConfig
 from entity.messages import Message, MessageRole
 from runtime.node.executor.base import ExecutionContext
 from runtime.node.executor.factory import NodeExecutorFactory
 from utils.logger import WorkflowLogger
+from utils.workspace_paths import resolve_workspace_config_path
 from utils.exceptions import ValidationError, WorkflowExecutionError, WorkflowCancelledError, SecurityError
 from utils.structured_logger import get_server_logger
 from utils.human_prompt import (
@@ -160,18 +161,38 @@ class GraphExecutor:
                 raise ValidationError(error_msg, details={"memory_name": store.name})
 
             simple_cfg = store.as_config(SimpleMemoryConfig)
-            if simple_cfg and (not simple_cfg.memory_path or simple_cfg.memory_path == "auto"):
-                path = self.graph.directory / f"memory_{store.name}.json"
-                simple_cfg.memory_path = str(path)
+            if simple_cfg:
+                path = simple_cfg.memory_path
+                if not path or path == "auto":
+                    path = f"memory_{store.name}.json"
+                simple_cfg.memory_path = str(resolve_workspace_config_path(self.graph.directory, path))
+
+            blackboard_cfg = store.as_config(BlackboardMemoryConfig)
+            if blackboard_cfg:
+                path = blackboard_cfg.memory_path
+                if not path or path == "auto":
+                    path = "blackboard_memory.json"
+                blackboard_cfg.memory_path = str(resolve_workspace_config_path(self.graph.directory, path))
+
+            file_cfg = store.as_config(FileMemoryConfig)
+            if file_cfg:
+                if file_cfg.index_path:
+                    file_cfg.index_path = str(resolve_workspace_config_path(self.graph.directory, file_cfg.index_path))
+                for source in file_cfg.file_sources:
+                    source.source_path = str(resolve_workspace_config_path(self.graph.directory, source.source_path))
 
             try:
                 memory_instance = MemoryFactory.create_memory(store)
+                if simple_cfg or blackboard_cfg or file_cfg:
+                    memory_instance.workspace_root = self.graph.directory
                 self.global_memories[store.name] = memory_instance
                 memory_instance.load()
                 self.log_manager.info(
                     f"Global memory '{store.name}' built successfully",
                     details={"memory_name": store.name},
                 )
+            except ValidationError:
+                raise
             except Exception as e:
                 error_msg = f"Failed to create memory '{store.name}': {str(e)}"
                 self.log_manager.error(error_msg, details={"memory_name": store.name})
