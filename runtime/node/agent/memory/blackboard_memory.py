@@ -14,6 +14,7 @@ from runtime.node.agent.memory.memory_base import (
     MemoryItem,
     MemoryWritePayload,
 )
+from utils.workspace_paths import resolve_workspace_config_path
 
 
 class BlackboardMemory(MemoryBase):
@@ -29,13 +30,22 @@ class BlackboardMemory(MemoryBase):
         self.max_items = config.max_items
 
     # -------- Persistence --------
+    def _checked_memory_path(self) -> str | None:
+        if not self.memory_path or self.memory_path == "auto":
+            return None
+        root = getattr(self, "workspace_root", None)
+        if root:
+            self.memory_path = str(resolve_workspace_config_path(root, self.memory_path))
+        return self.memory_path
+
     def load(self) -> None:
-        if not self.memory_path or not os.path.exists(self.memory_path):
+        path = self._checked_memory_path()
+        if not path or not os.path.exists(path):
             self.contents = []
             return
 
         try:
-            with open(self.memory_path, "r", encoding="utf-8") as file:
+            with open(path, "r", encoding="utf-8") as file:
                 data = json.load(file)
             contents: List[MemoryItem] = []
             for raw in data:
@@ -49,12 +59,13 @@ class BlackboardMemory(MemoryBase):
             self.contents = []
 
     def save(self) -> None:
-        if not self.memory_path:
+        path = self._checked_memory_path()
+        if not path:
             return
 
-        os.makedirs(os.path.dirname(self.memory_path), exist_ok=True)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         payload = [item.to_dict() for item in self.contents[-self.max_items :]]
-        with open(self.memory_path, "w", encoding="utf-8") as file:
+        with open(path, "w", encoding="utf-8") as file:
             json.dump(payload, file, ensure_ascii=False, indent=2)
 
     # -------- Memory operations --------

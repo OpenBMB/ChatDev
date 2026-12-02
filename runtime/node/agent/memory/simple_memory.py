@@ -14,6 +14,7 @@ from runtime.node.agent.memory.memory_base import (
     MemoryItem,
     MemoryWritePayload,
 )
+from utils.workspace_paths import resolve_workspace_config_path
 import faiss
 import numpy as np
 
@@ -34,6 +35,14 @@ class SimpleMemory(MemoryBase):
         # Content extraction configuration
         self.max_content_length = 500  # Maximum content length
         self.min_content_length = 20   # Minimum content length
+
+    def _checked_memory_path(self) -> str | None:
+        if not self.memory_path or self.memory_path == "auto":
+            return None
+        root = getattr(self, "workspace_root", None)
+        if root:
+            self.memory_path = str(resolve_workspace_config_path(root, self.memory_path))
+        return self.memory_path
         
     def _extract_key_content(self, content: str) -> str:
         """Extract key content while stripping redundant text."""
@@ -70,6 +79,8 @@ class SimpleMemory(MemoryBase):
         return hashlib.md5(content.encode('utf-8')).hexdigest()[:8]
 
     def load(self) -> None:
+        if self._checked_memory_path() is None:
+            return
         if self.memory_path and os.path.exists(self.memory_path) and self.memory_path.endswith(".json"):
             try:
                 with open(self.memory_path) as file:
@@ -85,6 +96,8 @@ class SimpleMemory(MemoryBase):
                 self.contents = []
 
     def save(self) -> None:
+        if self._checked_memory_path() is None:
+            return
         if self.memory_path and self.memory_path.endswith(".json"):
             os.makedirs(os.path.dirname(self.memory_path), exist_ok=True)
             with open(self.memory_path, "w") as file:

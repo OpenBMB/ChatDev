@@ -19,6 +19,7 @@ from runtime.bootstrap.schema import ensure_schema_registry_populated
 from runtime.sdk import OUTPUT_ROOT, run_workflow
 from server.models import WorkflowRunRequest
 from server.settings import YAML_DIR
+from server.services.workflow_storage import validate_workflow_filename
 from server.state import get_websocket_manager
 from utils.attachments import AttachmentStore
 from utils.exceptions import ValidationError, WorkflowExecutionError, SecurityError
@@ -43,13 +44,19 @@ def _normalize_session_name(yaml_path: Path, session_name: Optional[str]) -> str
 
 def _resolve_yaml_path(yaml_file: Union[str, Path]) -> Path:
     candidate = Path(yaml_file).expanduser()
-    if candidate.is_absolute():
-        return candidate
-    if candidate.exists():
-        return candidate
     repo_root = Path(__file__).resolve().parents[2]
-    yaml_root = YAML_DIR if YAML_DIR.is_absolute() else (repo_root / YAML_DIR)
-    return (yaml_root / candidate).expanduser()
+    yaml_root = (YAML_DIR if YAML_DIR.is_absolute() else repo_root / YAML_DIR).resolve()
+    if candidate.is_absolute():
+        candidate = candidate.resolve()
+        if not candidate.is_relative_to(yaml_root):
+            raise SecurityError("Workflow YAML path escapes YAML_DIR")
+        safe_name = validate_workflow_filename(candidate.name)
+    else:
+        safe_name = validate_workflow_filename(str(yaml_file))
+    candidate = (candidate if candidate.is_absolute() else yaml_root / safe_name).resolve()
+    if not candidate.is_relative_to(yaml_root):
+        raise SecurityError("Workflow YAML path escapes YAML_DIR")
+    return candidate
 
 
 def _build_task_input(

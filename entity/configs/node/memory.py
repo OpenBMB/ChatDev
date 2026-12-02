@@ -263,7 +263,7 @@ class BlackboardMemoryConfig(BaseConfig):
             display_name="Blackboard Path",
             type_hint="str",
             required=False,
-            description="JSON path for blackboard memory writing. Pass 'auto' to auto-create in working directory, valid for this run only",
+            description="JSON path for blackboard memory writing. Pass 'auto' to create it in the workflow workspace",
             default="auto",
             advance=True,
         ),
