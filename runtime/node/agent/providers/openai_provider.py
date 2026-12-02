@@ -173,6 +173,7 @@ class OpenAIProvider(ModelProvider):
     ) -> Dict[str, Any]:
         """Construct the Responses API payload from event timeline."""
         params = dict(raw_params)
+        params.pop("protocol", None)  # consumed by _is_chat_completions_mode; not an SDK arg
         max_tokens = params.pop("max_tokens", None)
         max_output_tokens = params.pop("max_output_tokens", None)
         if max_output_tokens is None and max_tokens is not None:
@@ -234,6 +235,7 @@ class OpenAIProvider(ModelProvider):
     ) -> Dict[str, Any]:
         """Construct standard Chat Completions API payload."""
         params = dict(raw_params)
+        params.pop("protocol", None)  # consumed by _is_chat_completions_mode; not an SDK arg
         max_output_tokens = params.pop("max_output_tokens", None)
         max_tokens = params.pop("max_tokens", None)
         if max_tokens is None and max_output_tokens is not None:
@@ -252,6 +254,7 @@ class OpenAIProvider(ModelProvider):
             "model": self.model_name,
             "messages": messages,
             "temperature": params.pop("temperature", 0.7),
+            "timeout": params.pop("timeout", 300),  # 5 min, mirror of Responses path
         }
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
