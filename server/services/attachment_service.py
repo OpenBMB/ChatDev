@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import UploadFile
 
 from entity.messages import MessageBlock, MessageBlockType
+from server.services.session_store import WorkflowSessionStore
 from utils.attachments import AttachmentStore, AttachmentRecord
 from utils.exceptions import SecurityError, ValidationError
 from utils.workspace_paths import resolve_workspace_path, session_directory_name
@@ -19,9 +20,10 @@ from utils.workspace_paths import resolve_workspace_path, session_directory_name
 class AttachmentService:
     """Handles attachment lifecycle per session."""
 
-    def __init__(self, *, root: Path | str = Path("WareHouse")) -> None:
+    def __init__(self, *, root: Path | str = Path("WareHouse"), session_store: WorkflowSessionStore | None = None) -> None:
         self.logger = logging.getLogger(__name__)
         self.attachments_root = Path(root)
+        self._sessions = session_store
         self.attachments_root.mkdir(parents=True, exist_ok=True)
         env_flag = os.environ.get("MAC_AUTO_CLEAN_ATTACHMENTS", "0").strip().lower()
         self.clean_on_cleanup = env_flag in {"1", "true", "yes"}
@@ -73,7 +75,13 @@ class AttachmentService:
                     if not chunk:
                         break
                     buffer.write(chunk)
-            store = self.get_attachment_store(session_id)
+            # An upload can finish while the workflow is running. Register it
+            # with the same writer that publishes artifacts for this workspace.
+            session = self._sessions.get_session(session_id) if self._sessions else None
+            executor = session.executor if session else None
+            store = executor.attachment_store if executor else None
+            if store is None or store.root.resolve() != self.prepare_session_workspace(session_id).resolve():
+                store = self.get_attachment_store(session_id)
             mime_type = upload.content_type or mimetypes.guess_type(filename)[0]
             record = store.register_file(
                 temp_path,

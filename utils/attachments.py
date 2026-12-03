@@ -5,6 +5,7 @@ import hashlib
 import json
 import mimetypes
 import shutil
+import threading
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -67,6 +68,7 @@ class AttachmentStore:
         self._records: Dict[str, AttachmentRecord] = {}
         self._persistent_ids: set[str] = set()
         self._hash_index: Dict[str, str] = {}
+        self._write_lock = threading.Lock()
         self._load_manifest()
 
     def register_file(
@@ -129,15 +131,7 @@ class AttachmentStore:
             description=description,
             extra=dict(extra) if extra else {},
         )
-        self._records[attachment_id] = record
-        if sha256:
-            self._hash_index[sha256] = attachment_id
-        if persist:
-            self._persistent_ids.add(attachment_id)
-            self._save_manifest()
-        else:
-            self._persistent_ids.discard(attachment_id)
-        return record
+        return self._store_record(record, persist=persist)
 
     def register_bytes(
         self,
@@ -200,24 +194,17 @@ class AttachmentStore:
             remote_file_id=remote_file_id,
         )
         record = AttachmentRecord(ref=ref, kind=kind, description=description, extra=extra or {})
-        self._records[attachment_id] = record
-        if persist:
-            self._persistent_ids.add(attachment_id)
-            self._save_manifest()
-        else:
-            self._persistent_ids.discard(attachment_id)
-        if ref.sha256:
-            self._hash_index[ref.sha256] = attachment_id
-        return record
+        return self._store_record(record, persist=persist)
 
     def update_remote_file_id(self, attachment_id: str, remote_file_id: str) -> None:
         """Attach a provider file_id to an existing record (after upload)."""
-        record = self._records.get(attachment_id)
-        if not record:
-            raise KeyError(f"Attachment '{attachment_id}' not found")
-        record.ref.remote_file_id = remote_file_id
-        if attachment_id in self._persistent_ids:
-            self._save_manifest()
+        with self._write_lock:
+            record = self._records.get(attachment_id)
+            if not record:
+                raise KeyError(f"Attachment '{attachment_id}' not found")
+            record.ref.remote_file_id = remote_file_id
+            if attachment_id in self._persistent_ids:
+                self._save_manifest()
 
     def get(self, attachment_id: str) -> AttachmentRecord | None:
         return self._records.get(attachment_id)
@@ -290,20 +277,26 @@ class AttachmentStore:
                 target_path = target_dir / source_path.name
                 shutil.copy2(source_path, target_path)
                 new_ref.local_path = str(target_path)
-        self._records[attachment_id] = AttachmentRecord(
+        imported = AttachmentRecord(
             ref=new_ref,
             kind=record.kind,
             description=record.description,
             extra=dict(record.extra),
         )
-        if persist:
-            self._persistent_ids.add(attachment_id)
-            self._save_manifest()
-        else:
-            self._persistent_ids.discard(attachment_id)
-        if new_ref.sha256:
-            self._hash_index[new_ref.sha256] = attachment_id
-        return self._records[attachment_id]
+        return self._store_record(imported, persist=persist)
+
+    def _store_record(self, record: AttachmentRecord, *, persist: bool) -> AttachmentRecord:
+        attachment_id = record.ref.attachment_id
+        with self._write_lock:
+            self._records[attachment_id] = record
+            if record.ref.sha256:
+                self._hash_index[record.ref.sha256] = attachment_id
+            if persist:
+                self._persistent_ids.add(attachment_id)
+                self._save_manifest()
+            else:
+                self._persistent_ids.discard(attachment_id)
+        return record
 
     def _load_manifest(self) -> None:
         if not self.manifest_path.exists():
@@ -324,7 +317,13 @@ class AttachmentStore:
 
     def _save_manifest(self) -> None:
         serialized = self.export_manifest()
-        self.manifest_path.write_text(json.dumps(serialized, ensure_ascii=False, indent=2), encoding="utf-8")
+        # HTTP readers opening the manifest during a write must see complete JSON.
+        temporary = self.root / f".attachments-{uuid.uuid4().hex}.tmp"
+        try:
+            temporary.write_text(json.dumps(serialized, ensure_ascii=False, indent=2), encoding="utf-8")
+            temporary.replace(self.manifest_path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def _sha256_file(path: Path) -> str:

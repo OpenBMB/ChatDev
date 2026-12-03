@@ -1,6 +1,7 @@
 """PromptChannel implementation backed by WebSocket sessions."""
 
 import asyncio
+from copy import copy
 from typing import Any, Dict, List, Optional
 
 from entity.messages import MessageBlock
@@ -33,6 +34,12 @@ class WebPromptChannel(PromptChannel):
             self._loop = asyncio.get_running_loop()
         except RuntimeError:
             self._loop = None
+
+    def with_attachment_store(self, attachment_store: AttachmentStore) -> "WebPromptChannel":
+        """Deliver replies on the original loop and import uploads into the requesting graph."""
+        channel = copy(self)
+        channel.attachment_store = attachment_store
+        return channel
 
     def request(
         self,

@@ -57,7 +57,7 @@ class WebSocketManager:
         self._gc_task: Optional[asyncio.Task] = None
         self.session_store = session_store or WorkflowSessionStore()
         self.session_controller = session_controller or SessionExecutionController(self.session_store)
-        self.attachment_service = attachment_service or AttachmentService()
+        self.attachment_service = attachment_service or AttachmentService(session_store=self.session_store)
         self.workflow_run_service = workflow_run_service or WorkflowRunService(
             self.session_store,
             self.session_controller,

@@ -1,11 +1,15 @@
 """Human-in-the-loop prompt service with pluggable channels."""
 
 import threading
+from copy import copy
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Protocol
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Protocol
 
 from entity.messages import MessageBlock, MessageBlockType, MessageContent
 from utils.log_manager import LogManager
+
+if TYPE_CHECKING:
+    from utils.attachments import AttachmentStore
 
 
 @dataclass
@@ -77,6 +81,15 @@ class HumanPromptService:
         self._channel = channel
         self._session_id = session_id
         self._lock = threading.Lock()
+
+    def for_subgraph(self, log_manager: LogManager, attachment_store: "AttachmentStore") -> "HumanPromptService":
+        """Share the session's prompt lock and transport, but record the interaction in the child graph."""
+        service = copy(self)
+        service._log_manager = log_manager
+        bind_store = getattr(self._channel, "with_attachment_store", None)
+        if callable(bind_store):
+            service._channel = bind_store(attachment_store)
+        return service
 
     def request(
         self,

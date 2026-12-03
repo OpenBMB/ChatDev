@@ -74,7 +74,11 @@ class SubgraphNodeExecutor(NodeExecutor):
         # Execute the subgraph (requires importing ``GraphExecutor``)
         from workflow.graph import GraphExecutor
         
-        executor = GraphExecutor.execute_graph(subgraph, task_prompt=task_payload)
+        executor = GraphExecutor.execute_graph(
+            subgraph,
+            task_prompt=task_payload,
+            parent_prompt_service=self.context.get_human_prompt_service(),
+        )
         result_messages = executor.get_final_output_messages()
         
         final_results = []
