@@ -45,7 +45,29 @@ def test_web_workflow_routes_human_input_to_its_graph(tmp_path, monkeypatch, dep
     monkeypatch.setattr("server.state.websocket_manager", None)
     designs = tmp_path / "yaml_instance"
     designs.mkdir()
-    (designs / "review.yaml").write_text(yaml.safe_dump({"graph": prompt_graph(depth)}))
+    graph = prompt_graph(depth)
+    outer_node = graph["end"][0]
+    graph["nodes"].append(
+        {
+            "id": "publish",
+            "type": "agent",
+            "config": {"name": "test", "provider": "openai", "role": "Write report"},
+        }
+    )
+    graph["edges"].append({"from": outer_node, "to": "publish", "trigger": True})
+    graph["end"] = ["publish"]
+    (designs / "review.yaml").write_text(yaml.safe_dump({"graph": graph}))
+
+    def write_report(executor, _node, inputs):
+        # Only the model's work is synthetic; the real workspace hook registers its output.
+        (
+            executor.context.global_state["python_workspace_root"] / "result.txt"
+        ).write_bytes(b"published")
+        return inputs
+
+    monkeypatch.setattr(
+        "runtime.node.executor.agent_executor.AgentNodeExecutor.execute", write_report
+    )
 
     session_id = "review-session"
     completed = False
@@ -89,6 +111,23 @@ def test_web_workflow_routes_human_input_to_its_graph(tmp_path, monkeypatch, dep
             event = ws.receive_json()
             assert event["type"] != "error", event["data"]
             if event["type"] == "human_input_required":
+                from server.state import get_websocket_manager
+
+                # Runtime-only records must stay out of the public attachment API.
+                active = (
+                    get_websocket_manager()
+                    .session_store.get_session(session_id)
+                    .executor
+                )
+                transient = active.attachment_store.register_bytes(
+                    b"temporary", persist=False
+                )
+                assert (
+                    client.get(
+                        f"/api/sessions/{session_id}/artifacts/{transient.ref.attachment_id}"
+                    ).status_code
+                    == 404
+                )
                 prompts.append(event["data"]["node_id"])
                 assert event["data"]["task_description"] == "Review the draft"
                 uploaded = client.post(
@@ -97,6 +136,12 @@ def test_web_workflow_routes_human_input_to_its_graph(tmp_path, monkeypatch, dep
                 )
                 uploaded.raise_for_status()
                 attachment_id = uploaded.json()["attachment_id"]
+                other = client.post(
+                    f"/api/uploads/{session_id}",
+                    files={"file": ("later.txt", b"unselected")},
+                )
+                other.raise_for_status()
+                other_id = other.json()["attachment_id"]
                 ws.send_json(
                     {
                         "type": "human_input",
@@ -108,8 +153,24 @@ def test_web_workflow_routes_human_input_to_its_graph(tmp_path, monkeypatch, dep
                 completed = True
                 break
 
+        records = client.get(f"/api/uploads/{session_id}").json()["attachments"]
+        assert transient.ref.attachment_id not in records
+        artifact_id = next(
+            key for key, rec in records.items() if rec["ref"]["name"] == "result.txt"
+        )
+        for key, content in [
+            (attachment_id, b"notes"),
+            (other_id, b"unselected"),
+            (artifact_id, b"published"),
+        ]:
+            download = client.get(
+                f"/api/sessions/{session_id}/artifacts/{key}", params={"mode": "stream"}
+            )
+            assert download.status_code == 200, (key, records.keys())
+            assert download.content == content
+            assert key in records
+
     assert prompts == ["reviewer"]
-    outer_node = f"child_{depth - 1}" if depth else "reviewer"
     blocks = results[f"node_{outer_node}"]["results"][0]["payload"]["content"]
     assert blocks[0]["text"] == "approved"
     assert blocks[1]["attachment"]["attachment_id"] == attachment_id
@@ -122,6 +183,8 @@ def test_web_workflow_routes_human_input_to_its_graph(tmp_path, monkeypatch, dep
     record = store.get(attachment_id)
     assert record is not None
     assert Path(record.ref.local_path).read_bytes() == b"notes"
+    if depth:
+        assert store.get(other_id) is None
 
 
 def test_nested_cli_prompt_uses_parent_session_and_child_log(tmp_path):
