@@ -129,9 +129,14 @@ class GraphExecutor:
         task_prompt: Any,
         *,
         cancel_event: Optional[threading.Event] = None,
+        parent_prompt_service: HumanPromptService | None = None,
     ) -> "GraphExecutor":
         """Convenience method to execute a graph with a task prompt."""
         executor = cls(graph, cancel_event=cancel_event)
+        if parent_prompt_service is not None:
+            executor._human_prompt_service = parent_prompt_service.for_subgraph(
+                executor.log_manager, executor.attachment_store
+            )
         executor._execute(task_prompt)
         return executor
 

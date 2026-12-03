@@ -41,7 +41,9 @@ class SessionExecutionController:
             raise ValidationError("Session not found", details={"session_id": session_id})
 
         future: Optional[Future] = session.human_input_future
-        if not session.waiting_for_input or future is None:
+        # Delivery can finish before the workflow starts waiting. The future
+        # belongs to this prompt until its result has been consumed.
+        if future is None:
             logger = get_server_logger()
             logger.warning(
                 "Session %s is not waiting for input", session_id, log_type=LogType.WORKFLOW
@@ -115,8 +117,8 @@ class SessionExecutionController:
                 details={"session_id": session_id, "waiting_for_input": session.waiting_for_input},
             )
 
-        future.set_result(user_input)
         session.waiting_for_input = False
+        future.set_result(user_input)
         length = 0
         if isinstance(user_input, dict):
             length = len(user_input.get("text") or "")
