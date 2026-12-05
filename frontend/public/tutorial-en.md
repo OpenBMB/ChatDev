@@ -237,7 +237,7 @@ With these steps, we have added a more complex review-and-revision workflow. The
 <img src="media/complex_run.gif" width="800" />
 
 ---
-Below are more detailed informations about this system:
+Below are more detailed information about this system:
 
 ## More Things
 
