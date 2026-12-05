@@ -64,7 +64,7 @@ See our paper in [Multi-Agent Collaboration via Evolving Orchestration](https://
   <img src='./misc/saas.png' width=560>
   </p>
 
-• November 2, 2023: ChatDev is now supported with a new feature: incremental development, which allows agents to develop upon existing codes. Try ```--config "incremental" --path "[source_code_directory_path]"``` to start it.
+• November 2, 2023: ChatDev is now supported with a new feature: incremental development, which allows agents to develop upon existing codes. Try ```--config "Incremental" --path "[source_code_directory_path]"``` to start it.
   <p align="center">
   <img src='./misc/increment.png' width=700>
   </p>
