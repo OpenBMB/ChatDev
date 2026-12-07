@@ -182,8 +182,9 @@ nodes:
       # Split strategy (first layer only)
       split:
         type: message             # Options: message, regex, json_path
-        # pattern: "..."          # Required for regex mode
-        # json_path: "$.items[*]" # Required for json_path mode
+        # config:
+        #   pattern: "..."        # Required for regex mode
+        #   json_path: "$.items[*]"  # Required for json_path mode
       # Mode-specific config
       config:
         max_parallel: 5           # Concurrency limit

@@ -125,18 +125,23 @@ class JsonPathSplitter(Splitter):
         """Initialize with JSON path.
         
         Args:
-            json_path: Simple dot-notation path to array (e.g., 'items', 'data.results')
+            json_path: Dot path to an array (e.g., 'data.results' or '$.items[*]').
         """
         self.json_path = json_path
 
+    def _is_rooted_path(self) -> bool:
+        return self.json_path in ("$", "$[*]") or self.json_path.startswith("$.")
+
     def _extract_array(self, data: Any) -> List[Any]:
-        """Extract array from data using simple dot notation path."""
-        if not self.json_path:
-            if isinstance(data, list):
-                return data
-            return [data]
-            
-        parts = self.json_path.split(".")
+        """Extract array items using a dot path, optionally rooted at $."""
+        path = self.json_path
+        array_wildcard = False
+        if self._is_rooted_path():
+            path = path.removeprefix("$").removeprefix(".")
+            array_wildcard = path.endswith("[*]")
+            path = path.removesuffix("[*]")
+
+        parts = path.split(".") if path else []
         current = data
         
         for part in parts:
@@ -153,7 +158,7 @@ class JsonPathSplitter(Splitter):
         
         if isinstance(current, list):
             return current
-        return [current]
+        return [] if array_wildcard else [current]
 
     def split(self, inputs: List[Message]) -> List[List[Message]]:
         """Split by extracting array items from JSON content."""
@@ -184,7 +189,10 @@ class JsonPathSplitter(Splitter):
                 # If not valid JSON, treat as single unit
                 units.append([msg])
         
-        return units if units else [[msg] for msg in inputs]
+        # A rooted selector with no matches contributes no map units.
+        if units or self._is_rooted_path():
+            return units
+        return [[msg] for msg in inputs]
 
 
 def create_splitter(

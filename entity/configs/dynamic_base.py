@@ -193,7 +193,7 @@ class JsonPathSplitConfig(SplitTypeConfig):
     Each array item becomes one execution unit.
     
     Attributes:
-        json_path: Simple dot-notation path to array (e.g., 'items', 'data.results').
+        json_path: Dot path to an array (e.g., 'data.results' or '$.items[*]').
     """
 
     json_path: str = ""
@@ -204,7 +204,7 @@ class JsonPathSplitConfig(SplitTypeConfig):
             display_name="JSON Path",
             type_hint="str",
             required=True,
-            description="Simple dot-notation path to array (e.g., 'items', 'data.results').",
+            description="Dot path to an array (e.g., 'data.results' or '$.items[*]').",
         ),
     }
 
