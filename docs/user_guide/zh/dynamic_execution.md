@@ -23,8 +23,9 @@ edges:
       type: map                 # map 或 tree
       split:                    # 消息拆分策略
         type: message           # message | regex | json_path
-        # pattern: "..."        # regex 模式必填
-        # json_path: "..."      # json_path 模式必填
+        # config:
+        #   pattern: "..."      # regex 模式必填
+        #   json_path: "..."    # json_path 模式必填
       config:                   # 模式特定配置
         max_parallel: 5         # 最大并发数
 ```
@@ -64,7 +65,8 @@ split:
 ```yaml
 split:
   type: regex
-  pattern: "(?s).{1,2000}(?:\\s|$)"  # 每 2000 字符切分
+  config:
+    pattern: "(?s).{1,2000}(?:\\s|$)"  # 每 2000 字符切分
 ```
 
 **典型用例**：
@@ -74,12 +76,13 @@ split:
 
 ### 3.3 json_path 模式
 
-从 JSON 格式输出中按路径提取数组元素。
+可以使用 `data.items` 或从根开始的 `$.data.items[*]` 提取数组，每个元素生成一条消息。对于顶层数组，使用 `$[*]`。从根开始的路径遇到空数组或没有匹配项时，产生零个执行单元。
 
 ```yaml
 split:
   type: json_path
-  json_path: "$.items[*]"  # JSONPath 表达式
+  config:
+    json_path: "$.items[*]"
 ```
 
 ## 4. Map 模式详解

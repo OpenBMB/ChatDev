@@ -23,8 +23,9 @@ edges:
       type: map                 # map or tree
       split:                    # Message splitting strategy
         type: message           # message | regex | json_path
-        # pattern: "..."        # Required for regex mode
-        # json_path: "..."      # Required for json_path mode
+        # config:
+        #   pattern: "..."      # Required for regex mode
+        #   json_path: "..."    # Required for json_path mode
       config:                   # Mode-specific config
         max_parallel: 5         # Maximum concurrency
 ```
@@ -64,7 +65,8 @@ Uses regular expressions to extract matches from text content.
 ```yaml
 split:
   type: regex
-  pattern: "(?s).{1,2000}(?:\\s|$)"  # Split every ~2000 characters
+  config:
+    pattern: "(?s).{1,2000}(?:\\s|$)"  # Split every ~2000 characters
 ```
 
 **Typical uses**:
@@ -74,12 +76,13 @@ split:
 
 ### 3.3 json_path Mode
 
-Extracts array elements from JSON-formatted output using JSONPath expressions.
+Use a dot path such as `data.items` or a rooted path such as `$.data.items[*]` to split an array into one message per item. Use `$[*]` for a top-level array. A rooted selector produces no units when the array is empty or the path has no match.
 
 ```yaml
 split:
   type: json_path
-  json_path: "$.items[*]"  # JSONPath expression
+  config:
+    json_path: "$.items[*]"
 ```
 
 ## 4. Map Mode Details

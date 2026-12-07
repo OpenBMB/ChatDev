@@ -205,8 +205,9 @@ nodes:
       # 拆分策略 (仅首层有效)
       split:
         type: message             # 可选: message, regex, json_path
-        # pattern: "..."          # regex 模式下必填
-        # json_path: "$.items[*]" # json_path 模式下必填
+        # config:
+        #   pattern: "..."        # regex 模式下必填
+        #   json_path: "$.items[*]"  # json_path 模式下必填
       # 模式专属配置
       config:
         max_parallel: 5           # 控制并发度
