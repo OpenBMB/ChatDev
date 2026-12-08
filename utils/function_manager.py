@@ -1,7 +1,9 @@
 """Unified function management."""
 import importlib.util
 import inspect
+import linecache
 import os
+import tokenize
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
@@ -61,9 +63,14 @@ class FunctionManager:
                     continue
                     
                 module = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(module)
-
                 current_file = file.resolve()
+                for cached_key in (str(file), str(current_file)):
+                    linecache.cache.pop(cached_key, None)
+                with tokenize.open(file) as source_file:
+                    source = source_file.read()
+                compiled = compile(source, str(file), "exec", dont_inherit=True)
+                exec(compiled, module.__dict__)  # noqa: S102
+
                 # Get all functions defined in the module
                 for name, obj in inspect.getmembers(module, inspect.isfunction):
                     if name.startswith("_"):
