@@ -61,6 +61,7 @@ class AgentNodeExecutor(NodeExecutor):
         if not agent_config:
             raise ValueError(f"Node {node.id} missing agent config")
         
+        input_data = ""
         try:
             self._current_node_id = node.id
             provider_class = ProviderRegistry.get_provider(agent_config.provider)
