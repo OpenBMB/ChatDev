@@ -104,6 +104,24 @@ Web search and webpage content retrieval.
 
 ---
 
+## Context.dev Search (context_search.py)
+
+| Function | Description |
+|----------|-------------|
+| `context_web_search` | Web search with source URLs and query-relevant Highlights; `max_results` defaults to 10 (1–100) |
+
+Set `CONTEXT_DEV_API_KEY` in the server environment and select `context_web_search` in the workflow's function tools (or `context_search:All`). Existing web tools and workflows are unchanged. Search and Highlights consume Context.dev credits. Unavailable Highlights and partial results are labeled in the output.
+
+```yaml
+tooling:
+  - type: function
+    config:
+      tools:
+        - name: context_web_search
+```
+
+---
+
 ## Video Tools (video.py)
 
 Manim animation rendering and video processing.

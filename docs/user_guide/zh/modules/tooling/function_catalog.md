@@ -104,6 +104,24 @@ tooling:
 
 ---
 
+## Context.dev 搜索 (context_search.py)
+
+| 函数 | 说明 |
+|------|------|
+| `context_web_search` | 返回来源 URL 和与查询相关的 Highlights；`max_results` 默认为 10（范围 1–100） |
+
+在服务端环境中设置 `CONTEXT_DEV_API_KEY`，并在工作流的函数工具中选择 `context_web_search`（或 `context_search:All`）。现有网络工具和工作流保持不变。搜索和 Highlights 会消耗 Context.dev 积分。输出会标注 Highlights 不可用或结果不完整的情况。
+
+```yaml
+tooling:
+  - type: function
+    config:
+      tools:
+        - name: context_web_search
+```
+
+---
+
 ## 视频工具 (video.py)
 
 Manim 动画渲染与视频处理。
