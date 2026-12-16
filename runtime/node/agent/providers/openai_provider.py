@@ -195,9 +195,11 @@ class OpenAIProvider(ModelProvider):
         payload: Dict[str, Any] = {
             "model": self.model_name,
             "input": input_messages,
-            "temperature": params.pop("temperature", 0.7),
             "timeout": params.pop("timeout", 300),  # 5 min
         }
+        temperature = params.pop("temperature") if "temperature" in params else self.params.get("temperature")
+        if temperature is not None:
+            payload["temperature"] = temperature
         if max_output_tokens is not None:
             payload["max_output_tokens"] = max_output_tokens
         elif self.params.get("max_output_tokens"):
@@ -251,8 +253,10 @@ class OpenAIProvider(ModelProvider):
         payload: Dict[str, Any] = {
             "model": self.model_name,
             "messages": messages,
-            "temperature": params.pop("temperature", 0.7),
         }
+        temperature = params.pop("temperature") if "temperature" in params else self.params.get("temperature")
+        if temperature is not None:
+            payload["temperature"] = temperature
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
         elif self.params.get("max_tokens"):
