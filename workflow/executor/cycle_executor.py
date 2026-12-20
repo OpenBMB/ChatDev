@@ -273,16 +273,8 @@ class CycleExecutor:
         # Build scoped nodes with initial node's incoming edges removed
         scoped_nodes = self._build_scoped_nodes(scope_nodes, clear_entry_node=initial_node_id)
 
-        # Use GraphTopologyBuilder to detect cycles
-        all_cycles = GraphTopologyBuilder.detect_cycles(scoped_nodes)
-
-        # Filter out single-node "cycles" (unless they have self-loops)
-        nested_cycles = [
-            cycle for cycle in all_cycles
-            if len(cycle) > 1
-        ]
-
-        return nested_cycles
+        # The detector only returns a singleton when it has a self-loop.
+        return GraphTopologyBuilder.detect_cycles(scoped_nodes)
 
     def _build_scoped_nodes(
         self,
