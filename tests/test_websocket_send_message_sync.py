@@ -185,6 +185,47 @@ class TestSendMessageSync:
 
 
 class TestSessionReconnect:
+    def test_late_disconnect_does_not_remove_reconnected_socket(self, make_manager, monkeypatch):
+        from fastapi import WebSocketDisconnect
+
+        manager = make_manager()
+        session = manager.session_store.create_session(
+            session_id="reconnect", yaml_file="test.yaml", task_prompt="test",
+        )
+        sid = session.session_id
+        replacement = FakeWebSocket()
+
+        class ReplacedSocket(FakeWebSocket):
+            async def receive_text(self):
+                # The old receive loop wakes up only after the new socket takes over.
+                await manager.connect(replacement, session_id=sid)
+                raise WebSocketDisconnect()
+
+        state = ModuleType("server.state")
+        state.get_websocket_manager = lambda: manager
+        spec = importlib.util.spec_from_file_location(
+            "websocket_route_under_test",
+            Path(__file__).resolve().parents[1] / "server/routes/websocket.py",
+        )
+        route = importlib.util.module_from_spec(spec)
+        with monkeypatch.context() as isolated:
+            isolated.setitem(sys.modules, "server.state", state)
+            spec.loader.exec_module(route)
+
+        async def run():
+            await route.websocket_endpoint(ReplacedSocket(), session_id=sid)
+            assert manager.active_connections[sid] is replacement
+            assert sid in manager.connection_timestamps
+            await manager.send_message(sid, {"type": "progress"})
+            assert json.loads(replacement.sent[-1])["type"] == "progress"
+
+            manager.disconnect(sid, websocket=replacement)
+            assert sid not in manager.active_connections
+            assert sid not in manager.connection_timestamps
+            assert manager.session_store.get_session(sid) is session
+
+        asyncio.run(run())
+
     def test_reconnect_replays_messages_and_serializes_snapshot(self, make_manager):
         manager = make_manager()
         session = manager.session_store.create_session(
