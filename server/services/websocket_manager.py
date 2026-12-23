@@ -138,7 +138,10 @@ class WebSocketManager:
         )
         return session_id
 
-    def disconnect(self, session_id: str) -> None:
+    def disconnect(self, session_id: str, *, websocket: WebSocket | None = None) -> None:
+        # A replaced socket can report its disconnect after the new one is registered.
+        if websocket is not None and self.active_connections.get(session_id) is not websocket:
+            return
         if session_id in self.active_connections:
             del self.active_connections[session_id]
         if session_id in self.connection_timestamps:
