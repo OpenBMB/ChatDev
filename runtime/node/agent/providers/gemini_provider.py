@@ -198,10 +198,13 @@ class GeminiProvider(ModelProvider):
 
         payload["result"] = "\n".join(result_texts)
 
-        function_part = genai_types.Part.from_function_response(
-            name=function_name,
-            response=payload or {"result": ""},
-            parts=function_result_parts or None
+        function_part = genai_types.Part(
+            function_response=genai_types.FunctionResponse(
+                id=self._function_response_id(event.call_id, function_name),
+                name=function_name,
+                response=payload,
+                parts=function_result_parts or None,
+            )
         )
 
         parts: List[genai_types.Part] = [function_part]
@@ -236,12 +239,18 @@ class GeminiProvider(ModelProvider):
                 )
         return function_response_parts
 
+    @staticmethod
+    def _function_response_id(call_id: str | None, name: str) -> str | None:
+        # A name-only call uses the function name as its internal fallback ID.
+        return call_id if call_id and call_id != name else None
+
     def _build_tool_response_part(self, message: Message) -> genai_types.Part:
         tool_name = message.metadata.get("tool_name") if isinstance(message.metadata, dict) else None
         tool_name = tool_name or message.tool_call_id or "tool"
         payload, block_parts = self._serialize_tool_message_payload(message)
         return genai_types.Part(
             function_response=genai_types.FunctionResponse(
+                id=self._function_response_id(message.tool_call_id, tool_name),
                 name=tool_name,
                 response=payload,
                 parts=block_parts or None,
@@ -751,7 +760,7 @@ class GeminiProvider(ModelProvider):
         return blocks, tool_calls
 
     def _build_tool_call_payload(self, fn_call: Any, *, thought_signature: Any = None) -> ToolCallPayload:
-        call_id = getattr(fn_call, "name", "") or uuid.uuid4().hex
+        call_id = getattr(fn_call, "id", None) or getattr(fn_call, "name", "") or uuid.uuid4().hex
         arguments = getattr(fn_call, "args", {}) or {}
         try:
             arg_str = json.dumps(arguments, ensure_ascii=False)
