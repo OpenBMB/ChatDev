@@ -260,7 +260,9 @@ class GeminiProvider(ModelProvider):
                 try:
                     payload = json.loads(stripped)
                 except json.JSONDecodeError:
-                    payload = {"result": stripped}
+                    payload = stripped
+                if not isinstance(payload, dict):
+                    payload = {"result": payload}
             else:
                 payload = {"result": ""}
             return payload, []
