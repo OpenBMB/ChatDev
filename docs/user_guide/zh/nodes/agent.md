@@ -72,6 +72,15 @@ nodes:
         max_tokens: 2000
 ```
 
+接入兼容 OpenAI 的服务时，保留 `provider: openai`，将 `gpt-4o` 换成服务商提供的模型 ID。如果模型列表地址为 `https://api.example.com/v1/models`，在 `.env` 中填写对应的 API 根地址：
+
+```dotenv
+BASE_URL=https://api.example.com/v1
+API_KEY=your-provider-key
+```
+
+SDK 会在根地址后拼接 `/responses` 或 `/chat/completions`。版本前缀只需填写一次，省略具体操作路径。Gemini 原生接口的地址格式与此不同。
+
 ### 配置工具调用
 
 ```yaml

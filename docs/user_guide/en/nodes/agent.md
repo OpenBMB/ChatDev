@@ -72,6 +72,15 @@ nodes:
         max_tokens: 2000
 ```
 
+For an OpenAI-compatible endpoint, keep `provider: openai` and replace `gpt-4o` with a model ID served by your host. If the host lists models at `https://api.example.com/v1/models`, set the API root in `.env`:
+
+```dotenv
+BASE_URL=https://api.example.com/v1
+API_KEY=your-provider-key
+```
+
+The SDK appends `/responses` or `/chat/completions` to that root. Include the host's version prefix once and leave off the operation path. A native Gemini endpoint uses a different URL convention.
+
 ### Configuring Tool Calling
 
 ```yaml
