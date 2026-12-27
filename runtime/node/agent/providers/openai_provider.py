@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import json
 import re
 
 import binascii
@@ -371,9 +372,7 @@ class OpenAIProvider(ModelProvider):
             for idx, tc in enumerate(tc_data):
                 f_data = self._get_attr(tc, "function") or {}
                 function_name = self._get_attr(f_data, "name") or ""
-                arguments = self._get_attr(f_data, "arguments") or ""
-                if not isinstance(arguments, str):
-                    arguments = str(arguments)
+                arguments = self._tool_arguments_json(self._get_attr(f_data, "arguments"))
                 call_id = self._get_attr(tc, "id")
                 if not call_id:
                     call_id = self._build_tool_call_id(function_name, arguments, fallback_prefix=f"tool_call_{idx}")
@@ -415,9 +414,7 @@ class OpenAIProvider(ModelProvider):
             assistant_msg["tool_calls"] = []
             for idx, tc in enumerate(msg.tool_calls):
                 function_name = tc.function.name
-                arguments = tc.function.arguments or ""
-                if not isinstance(arguments, str):
-                    arguments = str(arguments)
+                arguments = self._tool_arguments_json(tc.function.arguments)
                 call_id = tc.id or self._build_tool_call_id(function_name, arguments, fallback_prefix=f"tool_call_{idx}")
                 assistant_msg["tool_calls"].append({
                     "id": call_id,
@@ -723,21 +720,22 @@ class OpenAIProvider(ModelProvider):
             ),
         )
 
+    @staticmethod
+    def _tool_arguments_json(arguments: Any) -> str:
+        """Keep wire strings intact and encode already-decoded arguments for replay."""
+        if isinstance(arguments, (dict, list)):
+            return json.dumps(arguments, ensure_ascii=False)
+        return "" if arguments is None else str(arguments)
+
     def _parse_tool_call(self, payload: Any) -> Optional[ToolCallPayload]:
         function_payload = self._get_attr(payload, "function") or {}
         function_name = self._get_attr(function_payload, "name") or self._get_attr(payload, "name") or ""
-        arguments = self._get_attr(function_payload, "arguments") or self._get_attr(payload, "arguments") or ""
         if not function_name:
             return None
-        if isinstance(arguments, (dict, list)):
-            try:
-                import json
-
-                arguments_str = json.dumps(arguments, ensure_ascii=False)
-            except Exception:
-                arguments_str = str(arguments)
-        else:
-            arguments_str = str(arguments)
+        arguments = self._get_attr(function_payload, "arguments")
+        if arguments is None:
+            arguments = self._get_attr(payload, "arguments")
+        arguments_str = self._tool_arguments_json(arguments)
         call_id = self._get_attr(payload, "call_id") or self._get_attr(payload, "id") or ""
         if not call_id:
             call_id = self._build_tool_call_id(function_name, arguments_str)
