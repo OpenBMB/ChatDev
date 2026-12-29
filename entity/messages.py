@@ -175,6 +175,13 @@ class ToolCallPayload:
     type: str = "function"
     metadata: Dict[str, Any] = field(default_factory=dict)
 
+    def to_dict(self) -> Dict[str, Any]:
+        """Preserve provider metadata in serialized workflow messages."""
+        payload = self.to_openai_dict()
+        if self.metadata:
+            payload["metadata"] = dict(self.metadata)
+        return payload
+
     def to_openai_dict(self) -> Dict[str, Any]:
         """Convert to OpenAI-compatible schema."""
         return {
@@ -336,7 +343,7 @@ class Message:
         if self.metadata:
             payload["metadata"] = self.metadata
         if self.tool_calls:
-            payload["tool_calls"] = [call.to_openai_dict() for call in self.tool_calls]
+            payload["tool_calls"] = [call.to_dict() for call in self.tool_calls]
         if self.keep:
             payload["keep"] = self.keep
         if self.preserve_role:
