@@ -79,6 +79,34 @@ uv run fastmcp run mcp_example/mcp_server.py --transport streamable-http --port 
 - Remote mode: set `server` to `http://127.0.0.1:8010/mcp`.
 - Local mode: run the script with `transport=stdio` and point `command` to that invocation.
 
+### Would a second worker fix late invoice exports?
+
+[This demo](../../../../../yaml_instance/demo_mcp_worker_capacity.yaml) uses `mcp_remote` over loopback. You launch the stdio tool yourself, so workflow code execution can stay disabled. The planner replays three synthetic timings. It starts no jobs.
+
+Use a trusted checkout with the project dependencies, npm 11 and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](../../../../../mcp_example/worker_planner.json) first. It lets npx download and run `@primitivesystemsdev/first-worker@0.88.0` without another prompt. From the repository root, start the proxy on an unused loopback port. Stop if it fails to bind.
+
+```bash
+uv run --frozen fastmcp run mcp_example/worker_planner.json --transport http --host 127.0.0.1 --port 8011 --path /mcp
+```
+
+In a second terminal at the repository root, check the tool directly without a model or account.
+
+```bash
+uv run --frozen fastmcp call http://127.0.0.1:8011/mcp compare_worker_counts \
+  --auth none --timeout 60 \
+  --input-json '{"source":"timings","deadlineMs":90000,"maxWorkers":2,"jobs":[{"arrivalMs":0,"runMs":90000},{"arrivalMs":0,"runMs":40000},{"arrivalMs":30000,"runMs":60000}]}'
+```
+
+One worker misses two deadlines. Two workers meet all three. The last export finishes at second 100, only 70 seconds after it arrived.
+
+To try the workflow, set `MODEL_NAME` to a tool-capable model served locally at `http://127.0.0.1:11434/v1` with an OpenAI-compatible API. The dummy key `local` assumes no authentication.
+
+```bash
+uv run --frozen python run.py --path yaml_instance/demo_mcp_worker_capacity.yaml --name invoices
+```
+
+Enter `90`. Run again with `--name invoices75` and enter `75`. Even with two workers, the 90-second export runs too long. Check the result by changing `deadlineMs` to `75000` in the direct call. Stop the proxy with Ctrl+C in the first terminal.
+
 ## 5. Security & operations
 - **Network exposure**: Remote mode should sit behind HTTPS + ACL/API keys. Local mode still has access to the host filesystem, so keep the script sandboxed.
 - **Resource cleanup**: Local mode processes are terminated by DevAll; make sure they gracefully handle SIGTERM/SIGKILL.
