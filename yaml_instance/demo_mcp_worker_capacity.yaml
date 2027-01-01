@@ -1,0 +1,35 @@
+# Start the loopback server first. See section 4 of docs/user_guide/en/modules/tooling/mcp.md.
+version: 0.4.0
+vars: {}
+graph:
+  id: export_deadline
+  description: Compare one and two workers for three invoice exports using a local MCP server.
+  initial_instruction: Enter a deadline in seconds for each export, such as 90 or 75.
+  is_majority_voting: false
+  start: [Planner]
+  end: [Planner]
+  nodes:
+    - id: Planner
+      type: agent
+      config:
+        provider: openai
+        name: ${MODEL_NAME}
+        base_url: http://127.0.0.1:11434/v1
+        api_key: local
+        role: |-
+          The input is a whole number of seconds from 1 to 86400. For any other
+          input, ask for a deadline in seconds and stop.
+          Three invoice exports share a FIFO queue. Call compare_worker_counts
+          with source "timings", maxWorkers 2, deadlineMs equal to the input
+          times 1000, and this fixed jobs array in arrival order:
+          [{"arrivalMs":0,"runMs":90000},{"arrivalMs":0,"runMs":40000},{"arrivalMs":30000,"runMs":60000}]
+          Report the number of late exports and longest time from arrival to
+          completion for each worker count. Explain whether adding a worker
+          is enough or a single export already exceeds the deadline.
+          Use only the tool result. If unavailable, say the check failed.
+        tooling:
+          - type: mcp_remote
+            config:
+              server: http://127.0.0.1:8011/mcp
+              timeout: 60
+  edges: []
